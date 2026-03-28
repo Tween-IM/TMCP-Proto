@@ -3866,18 +3866,210 @@ HTTP 409 CONFLICT (duplicate opening):
 
 #### 7.6.1 Overview
 
+Multi-Factor Authentication (MFA) provides additional security for high-value or sensitive payment operations. When a payment request exceeds configured thresholds or matches risk criteria, the Wallet Service MAY require additional verification before authorization.
+
+**MFA Triggers:**
+- Transaction amount exceeds wallet-specific threshold
+- Unusual transaction pattern detected
+- First-time recipient
+- High-risk destination
+- Regulatory requirement for transaction type
+
+**Supported MFA Methods:**
+| Method | Description | Credential Format |
+|--------|-------------|-------------------|
+| `pin` | Numeric PIN code | 4-8 digit string |
+| `biometric` | Biometric confirmation | Base64-encoded signature |
+| `totp` | Time-based one-time password | 6-8 digit string |
+| `device` | Device-bound confirmation | Signed device attestation |
+
 #### 7.6.2 MFA Challenge Request/Response
 
+When MFA is required, the payment authorization endpoint returns a challenge instead of immediate authorization.
+
+**Challenge Response (HTTP 402):**
+```http
+HTTP/1.1 402 Payment Required
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "MFA_REQUIRED",
+    "message": "Multi-factor authentication required",
+    "challenge_id": "chal_abc123xyz",
+    "challenge_expires_at": "2025-01-06T10:05:00Z",
+    "allowed_methods": ["pin", "biometric"],
+    "mfa_context": {
+      "transaction_amount": "150.00",
+      "transaction_currency": "USD",
+      "recipient_masked": "***1234"
+    }
+  }
+}
+```
+
+**Challenge Parameters:**
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `challenge_id` | string | Yes | Unique identifier for this MFA challenge |
+| `challenge_expires_at` | string | Yes | ISO 8601 timestamp when challenge expires |
+| `allowed_methods` | array | Yes | List of MFA methods accepted for this challenge |
+| `mfa_context` | object | No | Contextual information to display to user |
+
 #### 7.6.3 MFA Response Submission
+
+The client MUST submit the MFA response using the challenge endpoint.
+
+**Request:**
+```http
+POST /api/v1/payments/:payment_id/mfa/verify HTTP/1.1
+Host: tmcp.example.com
+Authorization: Bearer <TEP_TOKEN>
+Content-Type: application/json
+X-Idempotency-Key: idem_mfa_789
+
+{
+  "challenge_id": "chal_abc123xyz",
+  "method": "pin",
+  "credential": "123456",
+  "device_binding": "dev_fingerprint_xyz"
+}
+```
+
+**Request Parameters:**
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `challenge_id` | string | Yes | Challenge ID from MFA_REQUIRED response |
+| `method` | string | Yes | MFA method used (must be in allowed_methods) |
+| `credential` | string | Yes | MFA credential (format varies by method) |
+| `device_binding` | string | No | Device identifier for device-bound MFA |
+
+**Successful Response:**
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "success": true,
+  "payment_id": "pay_789xyz",
+  "status": "AUTHORIZED",
+  "mfa_verified": true,
+  "authorized_at": "2025-01-06T10:03:45Z",
+  "authorization_signature": "sig_def456uvw"
+}
+```
+
+**Error Responses:**
+
+Invalid credential:
+```http
+HTTP/1.1 401 Unauthorized
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "INVALID_MFA_CREDENTIALS",
+    "message": "Invalid MFA credentials",
+    "retryable": true,
+    "attempts_remaining": 2
+  }
+}
+```
+
+Too many failed attempts:
+```http
+HTTP/1.1 429 Too Many Requests
+Content-Type: application/json
+Retry-After: 300
+
+{
+  "error": {
+    "code": "MFA_LOCKED",
+    "message": "Too many failed MFA attempts",
+    "locked_until": "2025-01-06T10:15:00Z",
+    "retryable": true
+  }
+}
+```
+
+Challenge expired:
+```http
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "CHALLENGE_EXPIRED",
+    "message": "MFA challenge has expired",
+    "retryable": false
+  }
+}
+```
 
 #### 7.6.4 Wallet Service MFA Interface
 
 Wallet Service implementations that support MFA MUST provide challenge-response interfaces. TMCP Server acts as protocol coordinator and delegates MFA policy and validation to the Wallet Service.
 
 **Interface Requirements:**
-- Challenge generation and validation
-- Method support negotiation (PIN, biometric, TOTP)
-- Attempt limiting and lockout handling
+
+1. **Challenge Generation:**
+   - Generate unique challenge IDs
+   - Set appropriate expiration times (recommended: 5 minutes)
+   - Support multiple MFA methods per challenge
+   - Include contextual information for user display
+
+2. **Credential Validation:**
+   - Validate credential format per method
+   - Enforce attempt limits (recommended: 3 attempts)
+   - Implement exponential backoff on failures
+   - Support device-bound credentials
+
+3. **Attempt Limiting:**
+   - Track failed attempts per challenge
+   - Lock challenges after max failures
+   - Maintain separate counters per method
+   - Log security events for audit
+
+**MFA State Machine:**
+```
+CHALLENGE_CREATED → CHALLENGE_PENDING → CHALLENGE_VERIFIED → PAYMENT_AUTHORIZED
+       │                    │
+       ↓                    ↓
+CHALLENGE_EXPIRED    CHALLENGE_LOCKED
+```
+
+**Wallet Service Integration:**
+
+TMCP Server forwards MFA requests to Wallet Service via gRPC/REST:
+
+```protobuf
+message MfaChallengeRequest {
+  string wallet_id = 1;
+  string payment_id = 2;
+  double amount = 3;
+  string currency = 4;
+  repeated string allowed_methods = 5;
+}
+
+message MfaChallengeResponse {
+  string challenge_id = 1;
+  string expires_at = 2;
+  repeated string allowed_methods = 3;
+}
+
+message MfaVerifyRequest {
+  string challenge_id = 1;
+  string method = 2;
+  bytes credential = 3;
+  optional string device_binding = 4;
+}
+
+message MfaVerifyResponse {
+  bool verified = 1;
+  optional string error_code = 2;
+  int32 attempts_remaining = 3;
+}
+```
 
 The protocol defines standard credential formats but implementation details are Wallet Service specific.
 
@@ -5571,6 +5763,75 @@ Authorization: Bearer <TEP_TOKEN>
 | `offset` | Integer | 0 |
 
 **Response Format:**
+
+#### Get App Details
+
+**Get Single App:**
+
+```http
+GET /api/v1/store/apps/{miniapp_id} HTTP/1.1
+Host: tmcp.example.com
+Authorization: Bearer <TEP_TOKEN>
+```
+
+**Path Parameters:**
+
+| Parameter | Required | Description |
+|-----------|-----------|-------------|
+| `miniapp_id` | Yes | Unique identifier of the mini-app |
+
+**Response Format:**
+
+```json
+{
+  "apps": [
+    {
+      "miniapp_id": "ma_shop_001",
+      "name": "Shopping Assistant",
+      "short_name": "ShopAssist",
+      "description": "AI-powered shopping recommendations",
+      "long_description": "Comprehensive shopping assistant with personalized recommendations, price tracking, and seamless checkout integration with Tween wallet.",
+      "category": "shopping",
+      "classification": "verified",
+      "icon_url": "https://cdn.tween.example/icons/shop.png",
+      "marketing": {
+        "screenshots": [
+          "https://cdn.tween.example/marketing/shop_1.png",
+          "https://cdn.tween.example/marketing/shop_2.png"
+        ],
+        "header_image": ["https://cdn.tween.example/marketing/shop_header.png"],
+        "theme_color": "#FF4D4D"
+      },
+      "version": "1.2.0",
+      "updated_at": "2025-12-18T14:30:00Z",
+      "size": "15.5 MB",
+      "developer": {
+        "company_name": "Example Corp",
+        "email": "dev@example.com",
+        "website": "https://example.com"
+      },
+      "rating": {
+        "average": 4.5,
+        "count": 1250
+      },
+      "install_count": 50000,
+      "preinstalled": false,
+      "installed": false,
+      "permissions": {
+        "required": ["wallet:pay"],
+        "optional": ["storage:write", "user:read"]
+      }
+    }
+  ]
+}
+```
+
+**Error Responses:**
+
+| HTTP Status | Error Code | Description |
+|-------------|-------------|-------------|
+| 404 Not Found | `miniapp_not_found` | Mini-app not found |
+| 422 Unprocessable Entity | `invalid_miniapp_id` | Invalid mini-app ID format |
 
 ```json
 {
