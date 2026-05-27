@@ -464,3 +464,20 @@ Does term describe user experience quality?
 3. **Technical, not marketing**: Precise language
 4. **Requirements, not implementation**: MUST/SHOULD statements
 5. **Platform-agnostic**: Support multiple implementations
+
+### Scope Quick Reference
+
+The TMCP protocol defines the following scope categories:
+
+| Category | Scopes |
+|----------|--------|
+| **User** | `user:read`, `user:read:extended`, `user:read:contacts` |
+| **Wallet** | `wallet:balance`, `wallet:pay`, `wallet:history`, `wallet:request` |
+| **Messaging** | `messaging:send`, `messaging:read` |
+| **Storage** | `storage:read`, `storage:write` |
+| **Room** | `room:create`, `room:invite` |
+| **Social Video** | `social:read`, `social:write`, `social:engage`, `social:analytics`, `social:moderate` |
+| **Commerce** | `commerce:read`, `commerce:cart`, `commerce:checkout`, `commerce:orders`, `commerce:merchant`, `commerce:admin` |
+| **Matrix** | `urn:matrix:org.matrix.msc2967.client:api:*` (issued by MAS) |
+
+See [SOCIAL.md](../TMCP-Proto/SOCIAL.md) for the Social Video extension and [COMMERCE.md](../TMCP-Proto/COMMERCE.md) for the Commerce extension.

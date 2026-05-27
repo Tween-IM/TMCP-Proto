@@ -92,6 +92,10 @@ This specification defines:
 - Event-driven communication patterns using Matrix events
 - Security mechanisms for payment and data protection
 
+Companion extension specifications define higher-level product protocols:
+- **TMCP-002 Social Video Extension:** See `SOCIAL.md` for short-form video, feeds, creator profiles, follows, engagement, analytics, moderation, and optional commerce references.
+- **TMCP-003 Commerce Extension:** See `COMMERCE.md` for standalone merchants, storefronts, products, inventory, carts, checkout, orders, fulfillment, refunds, commerce Matrix events, and merchant webhooks.
+
 This specification does NOT define:
 - Wallet backend implementation details
 - Matrix core protocol modifications
@@ -5566,6 +5570,8 @@ Request registration for the `m.tween.*` namespace:
 - `m.tween.miniapp.*`
 - `m.tween.wallet.*`
 - `m.tween.payment.*`
+- `m.tween.social.*`
+- `m.tween.commerce.*`
 
 ### 14.2 OAuth Scope Registration
 
@@ -5576,6 +5582,17 @@ Request registration of TMCP-specific scopes:
 - `wallet:balance`
 - `wallet:pay`
 - `messaging:send`
+- `social:read`
+- `social:write`
+- `social:engage`
+- `social:analytics`
+- `social:moderate`
+- `commerce:read`
+- `commerce:cart`
+- `commerce:checkout`
+- `commerce:orders`
+- `commerce:merchant`
+- `commerce:admin`
 
 ---
 

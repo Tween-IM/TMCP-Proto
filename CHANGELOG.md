@@ -2,6 +2,38 @@
 
 All notable changes to Tween Mini-App Communication Protocol (TMCP) will be documented in this file.
 
+## [Unreleased] - 2026-05-27
+
+### Added
+
+- **TMCP Social Video Extension (TMCP-002)**
+  - New specification document at `SOCIAL.md`
+  - Short-form video publishing, playback, feeds, creator profiles, follows, engagement, analytics, and moderation
+  - Social Service: standalone service for video metadata, creator graph, engagement, feed aggregation, and moderation state
+  - TMCP Server Social Module: TEP authorization, Matrix context enforcement, social request proxying, and Matrix event emission
+  - New scopes: `social:read`, `social:write`, `social:engage`, `social:analytics`, `social:moderate`
+  - Matrix events: `m.tween.social.*`
+  - Optional commerce references without commerce dependency
+
+- **TMCP Commerce Extension (TMCP-003)**
+  - New specification document at `COMMERCE.md`
+  - Standalone ecommerce protocol for merchants, storefronts, products, SKUs, inventory, carts, checkout, orders, fulfillment, and refunds
+  - Commerce Service: standalone service for catalog, cart, checkout, order, and fulfillment state
+  - TMCP Server Commerce Module: TEP authorization, checkout/payment binding, Matrix event emission, and signed webhook delivery
+  - New scopes: `commerce:read`, `commerce:cart`, `commerce:checkout`, `commerce:orders`, `commerce:merchant`, `commerce:admin`
+  - Matrix events: `m.tween.commerce.*`
+  - Signed commerce webhooks for hybrid and confidential merchant clients
+
+### Removed
+
+- Removed the untracked `STORIES.md` draft and replaced the ephemeral Stories model with separate Social Video and Commerce extension protocols.
+
+### Documentation
+
+- **CLAUDE.md**: Replaced Stories scope quick reference with Social Video and Commerce scope references.
+
+---
+
 ## [1.9.0] - 2026-01-31
 
 ### Added
